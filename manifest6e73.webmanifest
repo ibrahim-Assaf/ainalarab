@@ -1,0 +1,64 @@
+{
+  "id": "./",
+  "name": "بوابة منطقة عين العرب الرقمية",
+  "short_name": "منطقة عين العرب",
+  "description": "البوابة الرسمية لإدارة منطقة عين العرب: الخدمات الإلكترونية، والتعميمات، وأرقام الطوارئ، والصيدليات المناوبة.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#07342f",
+  "theme_color": "#F6F5EF",
+  "categories": [
+    "government",
+    "utilities"
+  ],
+  "icons": [
+    {
+      "src": "pwa/icon-1926e73.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "pwa/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "أرقام الطوارئ",
+      "url": "./emergency.html",
+      "icons": [
+        {
+          "src": "pwa/icon-1926e73.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "الصيدليات المناوبة",
+      "url": "./pharmacies.html",
+      "icons": [
+        {
+          "src": "pwa/icon-1926e73.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "تقديم شكوى",
+      "url": "./complaints/new.html",
+      "icons": [
+        {
+          "src": "pwa/icon-1926e73.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ]
+}

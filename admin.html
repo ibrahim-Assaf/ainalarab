@@ -1,0 +1,999 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>لوحة الإدارة | بوابة منطقة عين العرب الرقمية</title>
+  <link rel="icon" href="pwa/icon-1926e73.png" type="image/png">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-config.js"></script>
+  <style>
+    @font-face { font-family: "HayyakumAllah"; src: url("fonts/hayyakum-allah/HayyakumAllah-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+    @font-face { font-family: "HayyakumAllah"; src: url("fonts/hayyakum-allah/HayyakumAllah-Bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+    :root {
+      --green-950: #072721;
+      --green-900: #07342f;
+      --green-800: #054239;
+      --green-600: #1b6b5d;
+      --green-100: #e7f1ef;
+      --gold: #B59B6B;
+      --gold-dark: #8c7548;
+      --gold-soft: #f5efe2;
+      --bg: #f6f5ef;
+      --card: #ffffff;
+      --ink: #161817;
+      --muted: #616765;
+      --line: #e4dfd2;
+      --danger: #b42318;
+      --danger-bg: #fef2f2;
+      --ok: #15803d;
+      --ok-bg: #ecfdf3;
+      --warn: #b45309;
+      --warn-bg: #fffbeb;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: "HayyakumAllah", "Segoe UI", Tahoma, sans-serif; background: var(--bg); color: var(--ink); line-height: 1.6; min-height: 100vh; }
+    a { color: inherit; text-decoration: none; }
+    button, input, select, textarea { font: inherit; }
+
+    /* Login screen */
+    .login-wrap { min-height: 100vh; display: grid; place-items: center; padding: 20px; background: radial-gradient(circle at 50% 0%, #0d4a40 0%, var(--green-950) 70%); }
+    .login-card { width: 100%; max-width: 430px; background: var(--card); border-radius: 22px; padding: 32px 26px; box-shadow: 0 24px 60px rgba(0,0,0,.35); border: 1px solid rgba(181,155,107,.35); }
+    .login-logo { width: 92px; height: 92px; border-radius: 18px; margin: 0 auto 14px; display: block; box-shadow: 0 8px 20px rgba(7,39,33,.25); }
+    .login-card h1 { text-align: center; font-size: 22px; color: var(--green-950); }
+    .login-card .sub { text-align: center; color: var(--muted); font-size: 14px; margin: 4px 0 20px; }
+
+    /* Layout */
+    .app { display: grid; grid-template-columns: 260px minmax(0, 1fr); min-height: 100vh; }
+    .sidebar { background: var(--green-950); color: #eef2f0; display: flex; flex-direction: column; padding: 20px 14px; position: sticky; top: 0; height: 100vh; overflow-y: auto; border-inline-end: 1px solid rgba(181,155,107,.2); }
+    .sb-brand { display: flex; align-items: center; gap: 12px; padding: 6px 8px 18px; border-bottom: 1px solid rgba(181,155,107,.22); margin-bottom: 14px; }
+    .sb-brand img { width: 46px; height: 46px; border-radius: 12px; border: 1px solid rgba(181,155,107,.4); }
+    .sb-brand strong { display: block; font-size: 15px; color: #fff; }
+    .sb-brand small { display: block; font-size: 12px; color: var(--gold); }
+    .nav-list { display: grid; gap: 4px; }
+    .nav-btn { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; text-align: right; background: transparent; color: #d6e2df; border: 0; padding: 11px 14px; border-radius: 12px; cursor: pointer; font-size: 14.5px; font-weight: 600; transition: .18s; }
+    .nav-btn:hover { background: rgba(255,255,255,.07); color: #fff; }
+    .nav-btn.is-active { background: var(--gold); color: var(--green-950); }
+    .nav-badge { background: rgba(255,255,255,.16); color: #fff; border-radius: 999px; padding: 1px 8px; font-size: 12px; }
+    .nav-btn.is-active .nav-badge { background: var(--green-950); color: var(--gold); }
+    .sb-foot { margin-top: auto; padding-top: 16px; border-top: 1px solid rgba(181,155,107,.2); display: grid; gap: 8px; }
+
+    .main { padding: 24px 28px 48px; min-width: 0; }
+    .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 22px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+    .topbar h2 { font-size: 23px; color: var(--green-950); }
+    .topbar-meta { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--muted); }
+    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 700; }
+    .pill-ok { background: var(--ok-bg); color: var(--ok); }
+    .pill-warn { background: var(--warn-bg); color: var(--warn); }
+    .pill-danger { background: var(--danger-bg); color: var(--danger); }
+    .pill-info { background: var(--green-100); color: var(--green-800); }
+
+    /* Cards & Grid */
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 14px; margin-bottom: 22px; }
+    .kpi { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; border-top: 3px solid var(--gold); }
+    .kpi small { color: var(--muted); font-size: 13px; display: block; }
+    .kpi strong { font-size: 28px; color: var(--green-950); display: block; margin-top: 2px; }
+    .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; margin-bottom: 18px; }
+    .panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
+    .panel-head h3 { font-size: 17px; color: var(--green-950); }
+
+    /* Forms */
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .field-wrap { display: grid; gap: 5px; margin-bottom: 12px; }
+    .field-wrap label { font-size: 13.5px; font-weight: 700; color: var(--green-950); }
+    .inp { width: 100%; border: 1.5px solid var(--line); border-radius: 10px; padding: 9px 12px; background: #fff; font-size: 14.5px; }
+    .inp:focus { outline: none; border-color: var(--green-600); box-shadow: 0 0 0 3px rgba(27,107,93,.12); }
+    textarea.inp { min-height: 92px; resize: vertical; }
+    .chk-row { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; cursor: pointer; padding: 6px 0; }
+    .chk-row input { width: 18px; height: 18px; accent-color: var(--green-800); }
+
+    /* Buttons */
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 10px; padding: 9px 16px; font-size: 14px; font-weight: 700; cursor: pointer; transition: .15s; white-space: nowrap; }
+    .btn:disabled { opacity: .6; cursor: not-allowed; }
+    .btn-primary { background: var(--green-800); color: #fff; }
+    .btn-primary:hover { background: var(--green-950); }
+    .btn-gold { background: var(--gold); color: var(--green-950); }
+    .btn-gold:hover { background: #c5ab7c; }
+    .btn-outline { background: #fff; color: var(--green-950); border: 1.5px solid var(--line); }
+    .btn-outline:hover { border-color: var(--gold); background: var(--gold-soft); }
+    .btn-danger { background: var(--danger-bg); color: var(--danger); }
+    .btn-danger:hover { background: #fee2e2; }
+    .btn-sm { padding: 6px 11px; font-size: 13px; border-radius: 8px; }
+    .btn-block { width: 100%; }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: right; padding: 11px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { background: var(--gold-soft); color: var(--green-950); font-size: 13px; white-space: nowrap; }
+    tr:hover td { background: #faf9f5; }
+    .actions-cell { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    /* Modal */
+    .modal-bg { position: fixed; inset: 0; background: rgba(7,39,33,.65); display: none; place-items: center; padding: 16px; z-index: 100; overflow-y: auto; }
+    .modal-bg.is-open { display: grid; }
+    .modal { width: 100%; max-width: 640px; background: #fff; border-radius: 18px; padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,.35); max-height: 92vh; overflow-y: auto; }
+
+    .alert { padding: 11px 14px; border-radius: 10px; font-size: 14px; font-weight: 600; margin-bottom: 14px; }
+    .alert-err { background: var(--danger-bg); color: var(--danger); border: 1px solid #fecaca; }
+    .alert-ok { background: var(--ok-bg); color: var(--ok); border: 1px solid #bbf7d0; }
+    .alert-warn { background: var(--warn-bg); color: var(--warn); border: 1px solid #fde68a; }
+
+    .toast { position: fixed; bottom: 20px; left: 20px; background: var(--green-950); color: #fff; padding: 12px 18px; border-radius: 12px; font-size: 14px; font-weight: 600; box-shadow: 0 12px 30px rgba(0,0,0,.3); z-index: 200; border-inline-start: 4px solid var(--gold); }
+    #admin-map-picker { height: 320px; border-radius: 12px; border: 1.5px solid var(--line); margin-bottom: 12px; z-index: 1; }
+    .tab-pane { display: none; }
+    .tab-pane.is-active { display: block; }
+    .mob-menu-btn { display: none; }
+    @media (max-width: 900px) {
+      .app { grid-template-columns: 1fr; }
+      .sidebar { position: fixed; inset-block: 0; inset-inline-end: 0; width: 270px; z-index: 90; transform: translateX(110%); transition: .25s; }
+      .sidebar.is-open { transform: translateX(0); }
+      .mob-menu-btn { display: inline-flex; }
+      .main { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Login View -->
+  <div id="login-view" class="login-wrap">
+    <div class="login-card">
+      <img src="brand/ainalarab-logo.png" alt="منطقة عين العرب" class="login-logo">
+      <h1>لوحة إدارة منطقة عين العرب</h1>
+      <p class="sub">سجّل الدخول بحساب المدير المُنشأ في Supabase Authentication</p>
+      <div id="config-warning" class="alert alert-warn" style="display:none">
+        تنبيه: لم يتم وضع مفاتيح Supabase بعد في ملف <code>supabase-config.js</code>. افتح الملف وضع <code>SUPABASE_URL</code> و <code>SUPABASE_ANON_KEY</code> أولاً.
+      </div>
+      <div id="login-err" class="alert alert-err" style="display:none"></div>
+      <form id="login-form">
+        <div class="field-wrap">
+          <label>البريد الإلكتروني</label>
+          <input type="email" id="login-email" class="inp" required dir="ltr" placeholder="admin@ainalarab.org">
+        </div>
+        <div class="field-wrap">
+          <label>كلمة المرور</label>
+          <input type="password" id="login-pass" class="inp" required dir="ltr" placeholder="••••••••">
+        </div>
+        <button type="submit" id="login-btn" class="btn btn-primary btn-block" style="margin-top:6px">تسجيل الدخول</button>
+      </form>
+      <div style="text-align:center;margin-top:16px">
+        <a href="index.html" style="font-size:13.5px;color:var(--green-600);font-weight:700">← العودة إلى بوابة منطقة عين العرب</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dashboard View -->
+  <div id="app-view" class="app" style="display:none">
+    <aside id="sidebar" class="sidebar">
+      <div class="sb-brand">
+        <img src="brand/ainalarab-logo.png" alt="منطقة عين العرب">
+        <div>
+          <strong>إدارة منطقة عين العرب</strong>
+          <small>لوحة التحكم الرسمية</small>
+        </div>
+      </div>
+      <nav class="nav-list">
+        <button class="nav-btn is-active" data-tab="overview"><span>نظرة عامة</span></button>
+        <button class="nav-btn" data-tab="complaints"><span>الشكاوى والبلاغات</span><span class="nav-badge" id="bdg-complaints">0</span></button>
+        <button class="nav-btn" data-tab="proposals"><span>المقترحات والفعاليات</span><span class="nav-badge" id="bdg-proposals">0</span></button>
+        <button class="nav-btn" data-tab="news"><span>المركز الإعلامي والتعميمات</span><span class="nav-badge" id="bdg-news">0</span></button>
+        <button class="nav-btn" data-tab="pharmacies"><span>الصيدليات المناوبة</span><span class="nav-badge" id="bdg-pharmacies">0</span></button>
+        <button class="nav-btn" data-tab="emergency"><span>أرقام الطوارئ</span><span class="nav-badge" id="bdg-emergency">0</span></button>
+        <button class="nav-btn" data-tab="markers"><span>نقاط الخريطة التفاعلية</span><span class="nav-badge" id="bdg-markers">0</span></button>
+        <button class="nav-btn" data-tab="settings"><span>إعدادات البوابة والروابط</span></button>
+      </nav>
+      <div class="sb-foot">
+        <a href="index.html" target="_blank" class="btn btn-gold btn-sm btn-block">معاينة الموقع العام ↗</a>
+        <button id="logout-btn" class="btn btn-outline btn-sm btn-block" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.25)">تسجيل الخروج</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="topbar">
+        <div style="display:flex;align-items:center;gap:10px">
+          <button class="btn btn-outline btn-sm mob-menu-btn" id="mob-menu">☰ القائمة</button>
+          <h2 id="page-title">نظرة عامة</h2>
+        </div>
+        <div class="topbar-meta">
+          <span class="pill pill-ok">● متصل بـ Supabase</span>
+          <span id="admin-email-label" dir="ltr"></span>
+          <button class="btn btn-outline btn-sm" id="refresh-all-btn">تحديث البيانات</button>
+        </div>
+      </div>
+
+      <!-- TAB 1: Overview -->
+      <section class="tab-pane is-active" id="tab-overview">
+        <div class="kpi-grid">
+          <div class="kpi"><small>إجمالي الشكاوى</small><strong id="kpi-c-total">0</strong></div>
+          <div class="kpi"><small>شكاوى جديدة بانتظار الرد</small><strong id="kpi-c-new" style="color:var(--danger)">0</strong></div>
+          <div class="kpi"><small>المقترحات الواردة</small><strong id="kpi-p-total">0</strong></div>
+          <div class="kpi"><small>الأخبار والتعميمات</small><strong id="kpi-n-total">0</strong></div>
+          <div class="kpi"><small>الصيدليات المسجّلة</small><strong id="kpi-ph-total">0</strong></div>
+          <div class="kpi"><small>أرقام الطوارئ</small><strong id="kpi-e-total">0</strong></div>
+          <div class="kpi"><small>نقاط الخريطة</small><strong id="kpi-m-total">0</strong></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head">
+            <h3>أحدث الشكاوى الواردة</h3>
+            <button class="btn btn-outline btn-sm" onclick="switchTab('complaints')">عرض كل الشكاوى</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>المرجع</th><th>الجهة</th><th>الاستعجال</th><th>الهاتف</th><th>الحالة</th><th>التاريخ</th></tr></thead>
+              <tbody id="recent-complaints-body"><tr><td colspan="6">جارٍ التحميل…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: Complaints -->
+      <section class="tab-pane" id="tab-complaints">
+        <div class="panel">
+          <div class="panel-head">
+            <h3>إدارة الشكاوى والبلاغات</h3>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <select id="filter-c-status" class="inp" style="width:auto;padding:6px 12px">
+                <option value="">كل الحالات</option>
+                <option value="new">جديدة</option>
+                <option value="in_review">قيد المراجعة</option>
+                <option value="in_progress">قيد المعالجة</option>
+                <option value="resolved">تم الحل</option>
+                <option value="rejected">مغلقة / معتذر عنها</option>
+              </select>
+              <button class="btn btn-gold btn-sm" id="export-complaints-csv">تصدير Excel (CSV)</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>الرقم المرجعي</th><th>التفاصيل والجهة</th><th>الاستعجال</th><th>مقدّم الطلب</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+              <tbody id="complaints-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: Proposals -->
+      <section class="tab-pane" id="tab-proposals">
+        <div class="panel">
+          <div class="panel-head"><h3>مقترحات المشاريع والفعاليات</h3></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>المرجع</th><th>النوع</th><th>العنوان والتفاصيل</th><th>مقدّم الطلب</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+              <tbody id="proposals-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: News & Circulars -->
+      <section class="tab-pane" id="tab-news">
+        <div class="panel">
+          <div class="panel-head"><h3 id="news-form-title">نشر خبر أو تعميم جديد</h3></div>
+          <form id="news-form">
+            <input type="hidden" id="news-id">
+            <div class="form-grid">
+              <div class="field-wrap"><label>العنوان *</label><input id="news-title" class="inp" required></div>
+              <div class="field-wrap"><label>التصنيف</label>
+                <select id="news-type" class="inp">
+                  <option value="circular">تعميم رسمي</option>
+                  <option value="news" selected>خبر</option>
+                  <option value="article">مقال</option>
+                </select>
+              </div>
+              <div class="field-wrap"><label>تاريخ النشر</label><input id="news-date" type="date" class="inp"></div>
+            </div>
+            <div class="field-wrap"><label>ملخص قصير (يظهر على البطاقة والشريط العلوي)</label><input id="news-summary" class="inp"></div>
+            <div class="field-wrap"><label>النص الكامل *</label><textarea id="news-body" class="inp" required></textarea></div>
+            <div class="form-grid">
+              <div class="field-wrap"><label>رفع صورة الغلاف (اختياري)</label><input id="news-file" type="file" accept="image/*" class="inp"></div>
+              <div class="field-wrap"><label>أو رابط صورة مباشر</label><input id="news-image-url" class="inp" dir="ltr" placeholder="https://..."></div>
+            </div>
+            <label class="chk-row"><input type="checkbox" id="news-pinned"> تثبيت المنشور (وإذا كان تعميماً يظهر في الشريط العلوي للموقع)</label>
+            <div style="display:flex;gap:8px;margin-top:10px">
+              <button type="submit" class="btn btn-primary" id="news-save-btn">حفظ ونشر</button>
+              <button type="button" class="btn btn-outline" id="news-reset-btn">تفريغ النموذج</button>
+            </div>
+          </form>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>المنشورات الحالية</h3></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>العنوان</th><th>التصنيف</th><th>التاريخ</th><th>مثبّت</th><th>إجراءات</th></tr></thead>
+              <tbody id="news-list-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: Pharmacies -->
+      <section class="tab-pane" id="tab-pharmacies">
+        <div class="panel">
+          <div class="panel-head"><h3 id="ph-form-title">إضافة / تعديل صيدلية مناوبة</h3></div>
+          <form id="ph-form">
+            <input type="hidden" id="ph-id">
+            <div class="form-grid">
+              <div class="field-wrap"><label>اسم الصيدلية *</label><input id="ph-name" class="inp" required placeholder="مثال: صيدلية الشفاء"></div>
+              <div class="field-wrap"><label>العنوان *</label><input id="ph-address" class="inp" required placeholder="الشارع الرئيسي، قرب..."></div>
+              <div class="field-wrap"><label>رقم الهاتف / الواتساب</label><input id="ph-phone" class="inp" dir="ltr" placeholder="+963..."></div>
+              <div class="field-wrap"><label>تاريخ المناوبة</label><input id="ph-date" type="date" class="inp"></div>
+              <div class="field-wrap"><label>ساعات المناوبة</label><input id="ph-hours" class="inp" value="تبدأ 9:00 مساءً حتى 8:00 صباحاً"></div>
+              <div class="field-wrap"><label>ملاحظات</label><input id="ph-notes" class="inp"></div>
+            </div>
+            <label class="chk-row"><input type="checkbox" id="ph-today" checked> إظهار كـ «الصيدلية المناوبة اليوم» في الصفحة الرئيسية</label>
+            <div style="display:flex;gap:8px;margin-top:10px">
+              <button type="submit" class="btn btn-primary">حفظ الصيدلية</button>
+              <button type="button" class="btn btn-outline" id="ph-reset-btn">تفريغ</button>
+            </div>
+          </form>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>قائمة الصيدليات وجدول المناوبات</h3></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>الصيدلية</th><th>العنوان</th><th>الهاتف</th><th>التاريخ</th><th>اليوم؟</th><th>إجراءات</th></tr></thead>
+              <tbody id="ph-list-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 6: Emergency Contacts -->
+      <section class="tab-pane" id="tab-emergency">
+        <div class="panel">
+          <div class="panel-head"><h3 id="em-form-title">إضافة / تعديل رقم طوارئ</h3></div>
+          <form id="em-form">
+            <input type="hidden" id="em-id">
+            <div class="form-grid">
+              <div class="field-wrap"><label>اسم الجهة *</label><input id="em-title" class="inp" required placeholder="مثال: طوارئ الدفاع المدني"></div>
+              <div class="field-wrap"><label>رقم الهاتف *</label><input id="em-phone" class="inp" required dir="ltr" placeholder="+963 987 983 447"></div>
+              <div class="field-wrap"><label>التصنيف</label><input id="em-cat" class="inp" value="طوارئ"></div>
+              <div class="field-wrap"><label>الترتيب</label><input id="em-sort" type="number" class="inp" value="10"></div>
+            </div>
+            <label class="chk-row"><input type="checkbox" id="em-wa" checked> تفعيل زر المراسلة عبر واتساب</label>
+            <div style="display:flex;gap:8px;margin-top:10px">
+              <button type="submit" class="btn btn-primary">حفظ الرقم</button>
+              <button type="button" class="btn btn-outline" id="em-reset-btn">تفريغ</button>
+            </div>
+          </form>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>أرقام الطوارئ الحالية</h3></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>الترتيب</th><th>الجهة</th><th>الرقم</th><th>واتساب</th><th>إجراءات</th></tr></thead>
+              <tbody id="em-list-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 7: Map Markers -->
+      <section class="tab-pane" id="tab-markers">
+        <div class="panel">
+          <div class="panel-head"><h3 id="mk-form-title">إضافة / تعديل نقطة على خريطة عين العرب</h3></div>
+          <p style="font-size:13.5px;color:var(--muted);margin-bottom:10px">انقر في أي مكان على الخريطة أدناه لتعبئة الإحداثيات (خط العرض وخط الطول) تلقائياً:</p>
+          <div id="admin-map-picker"></div>
+          <form id="mk-form">
+            <input type="hidden" id="mk-id">
+            <div class="form-grid">
+              <div class="field-wrap"><label>اسم الموقع / الدائرة *</label><input id="mk-name" class="inp" required></div>
+              <div class="field-wrap"><label>التصنيف</label>
+                <select id="mk-cat" class="inp">
+                  <option value="دائرة حكومية">دائرة حكومية</option>
+                  <option value="أمن وطوارئ">أمن وطوارئ</option>
+                  <option value="مشفى أو مركز صحي">مشفى أو مركز صحي</option>
+                  <option value="صيدلية">صيدلية</option>
+                  <option value="خدمة عامة">خدمة عامة</option>
+                  <option value="معلم">معلم</option>
+                </select>
+              </div>
+              <div class="field-wrap"><label>لون الدبوس</label><input id="mk-color" type="color" class="inp" value="#054239" style="height:44px;padding:4px"></div>
+              <div class="field-wrap"><label>خط العرض (Latitude) *</label><input id="mk-lat" type="number" step="any" class="inp" dir="ltr" required value="36.8909"></div>
+              <div class="field-wrap"><label>خط الطول (Longitude) *</label><input id="mk-lng" type="number" step="any" class="inp" dir="ltr" required value="38.3535"></div>
+              <div class="field-wrap"><label>رقم الهاتف (اختياري)</label><input id="mk-phone" class="inp" dir="ltr"></div>
+            </div>
+            <div class="field-wrap"><label>وصف مختصر (اختياري)</label><input id="mk-desc" class="inp"></div>
+            <div style="display:flex;gap:8px;margin-top:8px">
+              <button type="submit" class="btn btn-primary">حفظ النقطة</button>
+              <button type="button" class="btn btn-outline" id="mk-reset-btn">تفريغ</button>
+            </div>
+          </form>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>النقاط المسجّلة على الخريطة</h3></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>الاسم</th><th>التصنيف</th><th>الإحداثيات</th><th>الهاتف</th><th>إجراءات</th></tr></thead>
+              <tbody id="mk-list-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 8: Settings -->
+      <section class="tab-pane" id="tab-settings">
+        <div class="panel">
+          <div class="panel-head"><h3>الإعدادات العامة والروابط الرسمية</h3></div>
+          <form id="settings-form">
+            <div class="form-grid">
+              <div class="field-wrap"><label>رابط صفحة فيسبوك</label><input id="set-fb" class="inp" dir="ltr"></div>
+              <div class="field-wrap"><label>رابط قناة تلغرام (اختياري)</label><input id="set-tg" class="inp" dir="ltr" placeholder="https://t.me/..."></div>
+              <div class="field-wrap"><label>رابط قناة واتساب (اختياري)</label><input id="set-wa" class="inp" dir="ltr" placeholder="https://whatsapp.com/channel/..."></div>
+              <div class="field-wrap"><label>رقم واتساب الإدارة / العمليات</label><input id="set-phone" class="inp" dir="ltr"></div>
+              <div class="field-wrap"><label>اسم مدير المنطقة / الإدارة</label><input id="set-dir-name" class="inp"></div>
+              <div class="field-wrap"><label>الصفة الوظيفية</label><input id="set-dir-role" class="inp"></div>
+              <div class="field-wrap"><label>رابط صورة المدير (أو ارفع ملفاً)</label><input id="set-dir-photo" class="inp" dir="ltr"></div>
+              <div class="field-wrap"><label>رفع صورة جديدة للمدير</label><input id="set-dir-file" type="file" accept="image/*" class="inp"></div>
+              <div class="field-wrap"><label>رابط ملف المخطط التنظيمي (PDF)</label><input id="set-plan-pdf" class="inp" dir="ltr"></div>
+              <div class="field-wrap"><label>رابط صورة المخطط التنظيمي</label><input id="set-plan-img" class="inp" dir="ltr"></div>
+            </div>
+            <button type="submit" class="btn btn-primary" style="margin-top:8px">حفظ كافة الإعدادات</button>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Reply / Details Modal -->
+  <div id="reply-modal" class="modal-bg">
+    <div class="modal">
+      <div class="panel-head">
+        <h3 id="modal-title">معالجة الطلب</h3>
+        <button class="btn btn-outline btn-sm" id="modal-close">إغلاق ✕</button>
+      </div>
+      <div id="modal-details" style="font-size:14px;margin-bottom:14px;background:var(--bg);padding:12px;border-radius:10px"></div>
+      <form id="modal-form">
+        <input type="hidden" id="modal-table">
+        <input type="hidden" id="modal-id">
+        <div class="field-wrap">
+          <label>تحديث الحالة</label>
+          <select id="modal-status" class="inp">
+            <option value="new">تم الاستلام (جديدة)</option>
+            <option value="in_review">قيد المراجعة</option>
+            <option value="in_progress">قيد المعالجة</option>
+            <option value="resolved">تم الحل والإغلاق</option>
+            <option value="rejected">معتذر عنه / مغلق</option>
+          </select>
+        </div>
+        <div class="field-wrap">
+          <label>رد الإدارة الرسمي (يظهر للمواطن عند تتبّع طلبه)</label>
+          <textarea id="modal-reply" class="inp" placeholder="اكتب الرد الرسمي أو الإجراء المتخذ..."></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">حفظ التحديث والرد</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const cfg = window.PORTAL_CONFIG || {};
+    const configured = cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY && !cfg.SUPABASE_URL.includes("YOUR-PROJECT-REF");
+    if (!configured) document.getElementById("config-warning").style.display = "block";
+    const sb = configured ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
+
+    const esc = (s) => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    const ST_LABELS = { new: "جديدة", in_review: "قيد المراجعة", in_progress: "قيد المعالجة", resolved: "تم الحل", rejected: "مغلقة" };
+    const ST_PILL = { new: "pill-danger", in_review: "pill-warn", in_progress: "pill-info", resolved: "pill-ok", rejected: "pill-warn" };
+    const URG_LABELS = { normal: "عادية", urgent: "مستعجلة", critical: "خطر على السلامة" };
+    const TYPE_LABELS = { circular: "تعميم", news: "خبر", article: "مقال" };
+
+    const STATE = { complaints: [], proposals: [], news: [], pharmacies: [], emergency: [], markers: [], settings: {} };
+    let pickerMap = null, pickerPin = null;
+
+    function toast(msg) {
+      document.querySelectorAll(".toast").forEach(e => e.remove());
+      const d = document.createElement("div");
+      d.className = "toast";
+      d.textContent = msg;
+      document.body.appendChild(d);
+      setTimeout(() => d.remove(), 3500);
+    }
+
+    const TAB_TITLES = {
+      overview: "نظرة عامة", complaints: "الشكاوى والبلاغات", proposals: "المقترحات والفعاليات",
+      news: "المركز الإعلامي والتعميمات", pharmacies: "الصيدليات المناوبة",
+      emergency: "أرقام الطوارئ", markers: "نقاط الخريطة التفاعلية", settings: "إعدادات البوابة والروابط"
+    };
+
+    window.switchTab = function(tab) {
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("is-active", b.dataset.tab === tab));
+      document.querySelectorAll(".tab-pane").forEach(p => p.classList.toggle("is-active", p.id === "tab-" + tab));
+      document.getElementById("page-title").textContent = TAB_TITLES[tab] || tab;
+      document.getElementById("sidebar").classList.remove("is-open");
+      if (tab === "markers") setTimeout(initPickerMap, 120);
+    };
+
+    document.querySelectorAll(".nav-btn").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+    document.getElementById("mob-menu").addEventListener("click", () => document.getElementById("sidebar").classList.toggle("is-open"));
+
+    // Auth flow
+    async function checkSession() {
+      if (!sb) return;
+      const { data: { session } } = await sb.auth.getSession();
+      if (session) showApp(session.user);
+      else showLogin();
+    }
+    function showLogin() {
+      document.getElementById("login-view").style.display = "grid";
+      document.getElementById("app-view").style.display = "none";
+    }
+    function showApp(user) {
+      document.getElementById("login-view").style.display = "none";
+      document.getElementById("app-view").style.display = "grid";
+      document.getElementById("admin-email-label").textContent = user?.email || "";
+      loadAllData();
+    }
+
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById("login-err");
+      errEl.style.display = "none";
+      if (!sb) { errEl.textContent = "أضف مفاتيح Supabase في supabase-config.js أولاً."; errEl.style.display = "block"; return; }
+      const btn = document.getElementById("login-btn");
+      btn.disabled = true; btn.textContent = "جارٍ التحقق…";
+      const { data, error } = await sb.auth.signInWithPassword({
+        email: document.getElementById("login-email").value.trim(),
+        password: document.getElementById("login-pass").value
+      });
+      btn.disabled = false; btn.textContent = "تسجيل الدخول";
+      if (error) { errEl.textContent = "بيانات الدخول غير صحيحة: " + error.message; errEl.style.display = "block"; return; }
+      showApp(data.user);
+    });
+
+    document.getElementById("logout-btn").addEventListener("click", async () => {
+      if (sb) await sb.auth.signOut();
+      showLogin();
+    });
+    document.getElementById("refresh-all-btn").addEventListener("click", () => loadAllData(true));
+
+    // Load all tables
+    async function loadAllData(showMsg) {
+      if (!sb) return;
+      const [c, p, n, ph, em, mk, st] = await Promise.all([
+        sb.from("complaints").select("*").order("created_at", { ascending: false }),
+        sb.from("proposals").select("*").order("created_at", { ascending: false }),
+        sb.from("news_posts").select("*").order("is_pinned", { ascending: false }).order("published_at", { ascending: false }),
+        sb.from("pharmacies").select("*").order("is_on_duty_today", { ascending: false }).order("shift_date", { ascending: true }),
+        sb.from("emergency_contacts").select("*").order("sort_order", { ascending: true }),
+        sb.from("map_markers").select("*").order("id", { ascending: true }),
+        sb.from("site_settings").select("*")
+      ]);
+      STATE.complaints = c.data || [];
+      STATE.proposals = p.data || [];
+      STATE.news = n.data || [];
+      STATE.pharmacies = ph.data || [];
+      STATE.emergency = em.data || [];
+      STATE.markers = mk.data || [];
+      STATE.settings = {};
+      (st.data || []).forEach(r => STATE.settings[r.key] = r.value);
+
+      renderOverview();
+      renderComplaints();
+      renderProposals();
+      renderNews();
+      renderPharmacies();
+      renderEmergency();
+      renderMarkers();
+      renderSettings();
+      if (showMsg) toast("تم تحديث جميع البيانات ✓");
+    }
+
+    function renderOverview() {
+      const newC = STATE.complaints.filter(x => x.status === "new").length;
+      document.getElementById("kpi-c-total").textContent = STATE.complaints.length;
+      document.getElementById("kpi-c-new").textContent = newC;
+      document.getElementById("kpi-p-total").textContent = STATE.proposals.length;
+      document.getElementById("kpi-n-total").textContent = STATE.news.length;
+      document.getElementById("kpi-ph-total").textContent = STATE.pharmacies.length;
+      document.getElementById("kpi-e-total").textContent = STATE.emergency.length;
+      document.getElementById("kpi-m-total").textContent = STATE.markers.length;
+
+      document.getElementById("bdg-complaints").textContent = newC || STATE.complaints.length;
+      document.getElementById("bdg-proposals").textContent = STATE.proposals.length;
+      document.getElementById("bdg-news").textContent = STATE.news.length;
+      document.getElementById("bdg-pharmacies").textContent = STATE.pharmacies.length;
+      document.getElementById("bdg-emergency").textContent = STATE.emergency.length;
+      document.getElementById("bdg-markers").textContent = STATE.markers.length;
+
+      const tb = document.getElementById("recent-complaints-body");
+      if (!STATE.complaints.length) { tb.innerHTML = `<tr><td colspan="6">لا توجد شكاوى واردة حتى الآن.</td></tr>`; return; }
+      tb.innerHTML = STATE.complaints.slice(0, 6).map(c => `<tr>
+        <td><b dir="ltr">${esc(c.ref_code)}</b></td>
+        <td>${esc(c.department)}</td>
+        <td>${esc(URG_LABELS[c.urgency] || c.urgency)}</td>
+        <td dir="ltr">${esc(c.phone)}</td>
+        <td><span class="pill ${ST_PILL[c.status] || 'pill-info'}">${esc(ST_LABELS[c.status] || c.status)}</span></td>
+        <td>${new Date(c.created_at).toLocaleDateString("ar-SY")}</td>
+      </tr>`).join("");
+    }
+
+    function renderComplaints() {
+      const flt = document.getElementById("filter-c-status").value;
+      const items = flt ? STATE.complaints.filter(x => x.status === flt) : STATE.complaints;
+      const tb = document.getElementById("complaints-body");
+      if (!items.length) { tb.innerHTML = `<tr><td colspan="6">لا توجد شكاوى في هذا التصنيف.</td></tr>`; return; }
+      tb.innerHTML = items.map(c => `<tr>
+        <td><b dir="ltr">${esc(c.ref_code)}</b><br><small style="color:var(--muted)">${new Date(c.created_at).toLocaleString("ar-SY")}</small></td>
+        <td><strong>${esc(c.department)}</strong><div style="font-size:13px;color:#444;margin-top:3px">${esc(c.description.slice(0,140))}</div>${c.address ? `<small style="color:var(--muted)">العنوان: ${esc(c.address)}</small>` : ""}</td>
+        <td><span class="pill ${c.urgency==='critical'?'pill-danger':c.urgency==='urgent'?'pill-warn':'pill-info'}">${esc(URG_LABELS[c.urgency]||c.urgency)}</span></td>
+        <td>${esc(c.citizen_name || "غير مذكور")}<br><a href="tel:${esc(c.phone)}" dir="ltr" style="color:var(--green-600);font-weight:700">${esc(c.phone)}</a></td>
+        <td><span class="pill ${ST_PILL[c.status]||'pill-info'}">${esc(ST_LABELS[c.status]||c.status)}</span></td>
+        <td class="actions-cell">
+          <button class="btn btn-primary btn-sm" onclick="openReplyModal('complaints', ${c.id})">عرض ورد</button>
+          <button class="btn btn-danger btn-sm" onclick="delRow('complaints', ${c.id})">حذف</button>
+        </td>
+      </tr>`).join("");
+    }
+    document.getElementById("filter-c-status").addEventListener("change", renderComplaints);
+
+    document.getElementById("export-complaints-csv").addEventListener("click", () => {
+      const headers = ["الرقم المرجعي","الجهة","الاستعجال","الحالة","الاسم","الهاتف","العنوان","الوصف","الرد","تاريخ التقديم"];
+      const rows = STATE.complaints.map(c => [c.ref_code, c.department, URG_LABELS[c.urgency]||c.urgency, ST_LABELS[c.status]||c.status, c.citizen_name, c.phone, c.address, c.description, c.admin_reply, c.created_at]);
+      const csv = "\uFEFF" + [headers, ...rows].map(r => r.map(v => `"${String(v ?? "").replace(/"/g,'""')}"`).join(",")).join("\n");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+      a.download = `ainalarab_complaints_${new Date().toISOString().slice(0,10)}.csv`;
+      a.click();
+    });
+
+    function renderProposals() {
+      const tb = document.getElementById("proposals-body");
+      if (!STATE.proposals.length) { tb.innerHTML = `<tr><td colspan="6">لا توجد مقترحات واردة حتى الآن.</td></tr>`; return; }
+      tb.innerHTML = STATE.proposals.map(p => `<tr>
+        <td><b dir="ltr">${esc(p.ref_code)}</b></td>
+        <td><span class="pill pill-info">${p.proposal_type === "event" ? "فعالية" : "مشروع"}</span></td>
+        <td><strong>${esc(p.title)}</strong><div style="font-size:13px;color:#444">${esc(p.description.slice(0,140))}</div></td>
+        <td>${esc(p.citizen_name)}<br><span dir="ltr">${esc(p.phone)}</span></td>
+        <td><span class="pill ${ST_PILL[p.status]||'pill-info'}">${esc(ST_LABELS[p.status]||p.status)}</span></td>
+        <td class="actions-cell">
+          <button class="btn btn-primary btn-sm" onclick="openReplyModal('proposals', ${p.id})">عرض ورد</button>
+          <button class="btn btn-danger btn-sm" onclick="delRow('proposals', ${p.id})">حذف</button>
+        </td>
+      </tr>`).join("");
+    }
+
+    // Modal for complaints & proposals
+    window.openReplyModal = function(table, id) {
+      const item = (table === "complaints" ? STATE.complaints : STATE.proposals).find(x => x.id === id);
+      if (!item) return;
+      document.getElementById("modal-table").value = table;
+      document.getElementById("modal-id").value = id;
+      document.getElementById("modal-title").textContent = `معالجة الطلب ${item.ref_code}`;
+      document.getElementById("modal-status").value = item.status || "new";
+      document.getElementById("modal-reply").value = item.admin_reply || "";
+
+      let det = `<div><strong>المرجع:</strong> <bdi dir="ltr">${esc(item.ref_code)}</bdi></div>
+        <div><strong>مقدّم الطلب:</strong> ${esc(item.citizen_name || "غير مذكور")} — <bdi dir="ltr">${esc(item.phone)}</bdi></div>`;
+      if (table === "complaints") {
+        det += `<div><strong>الجهة:</strong> ${esc(item.department)} | <strong>الاستعجال:</strong> ${esc(URG_LABELS[item.urgency]||item.urgency)}</div>`;
+        if (item.address) det += `<div><strong>العنوان:</strong> ${esc(item.address)}</div>`;
+        if (item.latitude && item.longitude) det += `<div><a href="https://www.google.com/maps?q=${item.latitude},${item.longitude}" target="_blank" style="color:var(--green-600);font-weight:700;text-decoration:underline">📍 فتح موقع الشكوى على خرائط Google</a></div>`;
+        if (item.image_url) det += `<div style="margin-top:8px"><a href="${esc(item.image_url)}" target="_blank"><img src="${esc(item.image_url)}" style="max-height:180px;border-radius:10px;border:1px solid var(--line)"></a></div>`;
+      } else {
+        det += `<div><strong>العنوان:</strong> ${esc(item.title)}</div>`;
+        if (item.district) det += `<div><strong>الحي / القرية:</strong> ${esc(item.district)}</div>`;
+        if (item.proposed_date) det += `<div><strong>التاريخ المقترح:</strong> ${esc(item.proposed_date)}</div>`;
+      }
+      det += `<div style="margin-top:8px;white-space:pre-wrap"><strong>التفاصيل:</strong>\n${esc(item.description)}</div>`;
+      document.getElementById("modal-details").innerHTML = det;
+      document.getElementById("reply-modal").classList.add("is-open");
+    };
+    document.getElementById("modal-close").addEventListener("click", () => document.getElementById("reply-modal").classList.remove("is-open"));
+    document.getElementById("modal-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const table = document.getElementById("modal-table").value;
+      const id = Number(document.getElementById("modal-id").value);
+      const { error } = await sb.from(table).update({
+        status: document.getElementById("modal-status").value,
+        admin_reply: document.getElementById("modal-reply").value.trim(),
+        updated_at: new Date().toISOString()
+      }).eq("id", id);
+      if (error) return alert("خطأ: " + error.message);
+      document.getElementById("reply-modal").classList.remove("is-open");
+      toast("تم حفظ الحالة والرد ✓");
+      loadAllData();
+    });
+
+    // Helper: upload image to portal-media bucket
+    async function uploadMedia(folder, file) {
+      const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2,7)}.${ext || "jpg"}`;
+      const { error } = await sb.storage.from("portal-media").upload(path, file, { upsert: true });
+      if (error) throw error;
+      return sb.storage.from("portal-media").getPublicUrl(path).data.publicUrl;
+    }
+
+    // News CRUD
+    function renderNews() {
+      const tb = document.getElementById("news-list-body");
+      if (!STATE.news.length) { tb.innerHTML = `<tr><td colspan="5">لا توجد منشورات.</td></tr>`; return; }
+      tb.innerHTML = STATE.news.map(n => `<tr>
+        <td><strong>${esc(n.title)}</strong></td>
+        <td><span class="pill pill-info">${esc(TYPE_LABELS[n.type]||n.type)}</span></td>
+        <td>${esc(n.published_at)}</td>
+        <td>${n.is_pinned ? "✓ مثبّت" : "—"}</td>
+        <td class="actions-cell">
+          <button class="btn btn-outline btn-sm" onclick="editNews(${n.id})">تعديل</button>
+          <button class="btn btn-danger btn-sm" onclick="delRow('news_posts', ${n.id})">حذف</button>
+        </td>
+      </tr>`).join("");
+    }
+    window.editNews = function(id) {
+      const n = STATE.news.find(x => x.id === id);
+      if (!n) return;
+      document.getElementById("news-id").value = n.id;
+      document.getElementById("news-title").value = n.title;
+      document.getElementById("news-type").value = n.type;
+      document.getElementById("news-date").value = n.published_at || "";
+      document.getElementById("news-summary").value = n.summary || "";
+      document.getElementById("news-body").value = n.body || "";
+      document.getElementById("news-image-url").value = n.image_url || "";
+      document.getElementById("news-pinned").checked = !!n.is_pinned;
+      document.getElementById("news-form-title").textContent = "تعديل المنشور #" + n.id;
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+    document.getElementById("news-reset-btn").addEventListener("click", () => {
+      document.getElementById("news-form").reset();
+      document.getElementById("news-id").value = "";
+      document.getElementById("news-date").value = new Date().toISOString().slice(0,10);
+      document.getElementById("news-form-title").textContent = "نشر خبر أو تعميم جديد";
+    });
+    document.getElementById("news-date").value = new Date().toISOString().slice(0,10);
+    document.getElementById("news-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("news-save-btn");
+      btn.disabled = true;
+      try {
+        let imgUrl = document.getElementById("news-image-url").value.trim();
+        const file = document.getElementById("news-file").files[0];
+        if (file) imgUrl = await uploadMedia("news", file);
+        const payload = {
+          title: document.getElementById("news-title").value.trim(),
+          type: document.getElementById("news-type").value,
+          published_at: document.getElementById("news-date").value || new Date().toISOString().slice(0,10),
+          summary: document.getElementById("news-summary").value.trim(),
+          body: document.getElementById("news-body").value.trim(),
+          image_url: imgUrl,
+          is_pinned: document.getElementById("news-pinned").checked
+        };
+        const id = document.getElementById("news-id").value;
+        const { error } = id
+          ? await sb.from("news_posts").update(payload).eq("id", Number(id))
+          : await sb.from("news_posts").insert(payload);
+        if (error) throw error;
+        document.getElementById("news-reset-btn").click();
+        toast("تم حفظ المنشور ✓");
+        loadAllData();
+      } catch (err) { alert("خطأ: " + err.message); }
+      finally { btn.disabled = false; }
+    });
+
+    // Pharmacies CRUD
+    function renderPharmacies() {
+      const tb = document.getElementById("ph-list-body");
+      if (!STATE.pharmacies.length) { tb.innerHTML = `<tr><td colspan="6">لا توجد صيدليات.</td></tr>`; return; }
+      tb.innerHTML = STATE.pharmacies.map(p => `<tr>
+        <td><strong>${esc(p.name)}</strong></td>
+        <td>${esc(p.address)}</td>
+        <td dir="ltr">${esc(p.phone)}</td>
+        <td>${esc(p.shift_date)}</td>
+        <td>${p.is_on_duty_today ? '<span class="pill pill-ok">مناوبة اليوم</span>' : '—'}</td>
+        <td class="actions-cell">
+          <button class="btn btn-outline btn-sm" onclick="editPh(${p.id})">تعديل</button>
+          <button class="btn btn-danger btn-sm" onclick="delRow('pharmacies', ${p.id})">حذف</button>
+        </td>
+      </tr>`).join("");
+    }
+    window.editPh = function(id) {
+      const p = STATE.pharmacies.find(x => x.id === id);
+      if (!p) return;
+      document.getElementById("ph-id").value = p.id;
+      document.getElementById("ph-name").value = p.name;
+      document.getElementById("ph-address").value = p.address || "";
+      document.getElementById("ph-phone").value = p.phone || "";
+      document.getElementById("ph-date").value = p.shift_date || "";
+      document.getElementById("ph-hours").value = p.shift_hours || "";
+      document.getElementById("ph-notes").value = p.notes || "";
+      document.getElementById("ph-today").checked = !!p.is_on_duty_today;
+    };
+    document.getElementById("ph-date").value = new Date().toISOString().slice(0,10);
+    document.getElementById("ph-reset-btn").addEventListener("click", () => {
+      document.getElementById("ph-form").reset();
+      document.getElementById("ph-id").value = "";
+      document.getElementById("ph-date").value = new Date().toISOString().slice(0,10);
+    });
+    document.getElementById("ph-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = {
+        name: document.getElementById("ph-name").value.trim(),
+        address: document.getElementById("ph-address").value.trim(),
+        phone: document.getElementById("ph-phone").value.trim(),
+        shift_date: document.getElementById("ph-date").value || new Date().toISOString().slice(0,10),
+        shift_hours: document.getElementById("ph-hours").value.trim(),
+        notes: document.getElementById("ph-notes").value.trim(),
+        is_on_duty_today: document.getElementById("ph-today").checked
+      };
+      const id = document.getElementById("ph-id").value;
+      const { error } = id
+        ? await sb.from("pharmacies").update(payload).eq("id", Number(id))
+        : await sb.from("pharmacies").insert(payload);
+      if (error) return alert("خطأ: " + error.message);
+      document.getElementById("ph-reset-btn").click();
+      toast("تم حفظ الصيدلية ✓");
+      loadAllData();
+    });
+
+    // Emergency CRUD
+    function renderEmergency() {
+      const tb = document.getElementById("em-list-body");
+      if (!STATE.emergency.length) { tb.innerHTML = `<tr><td colspan="5">لا توجد أرقام.</td></tr>`; return; }
+      tb.innerHTML = STATE.emergency.map(e => `<tr>
+        <td>${e.sort_order}</td>
+        <td><strong>${esc(e.title)}</strong></td>
+        <td dir="ltr">${esc(e.phone)}</td>
+        <td>${e.has_whatsapp ? "✓ نعم" : "لا"}</td>
+        <td class="actions-cell">
+          <button class="btn btn-outline btn-sm" onclick="editEm(${e.id})">تعديل</button>
+          <button class="btn btn-danger btn-sm" onclick="delRow('emergency_contacts', ${e.id})">حذف</button>
+        </td>
+      </tr>`).join("");
+    }
+    window.editEm = function(id) {
+      const e = STATE.emergency.find(x => x.id === id);
+      if (!e) return;
+      document.getElementById("em-id").value = e.id;
+      document.getElementById("em-title").value = e.title;
+      document.getElementById("em-phone").value = e.phone;
+      document.getElementById("em-cat").value = e.category || "طوارئ";
+      document.getElementById("em-sort").value = e.sort_order ?? 10;
+      document.getElementById("em-wa").checked = e.has_whatsapp !== false;
+    };
+    document.getElementById("em-reset-btn").addEventListener("click", () => {
+      document.getElementById("em-form").reset();
+      document.getElementById("em-id").value = "";
+    });
+    document.getElementById("em-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = {
+        title: document.getElementById("em-title").value.trim(),
+        phone: document.getElementById("em-phone").value.trim(),
+        category: document.getElementById("em-cat").value.trim() || "طوارئ",
+        sort_order: Number(document.getElementById("em-sort").value || 10),
+        has_whatsapp: document.getElementById("em-wa").checked
+      };
+      const id = document.getElementById("em-id").value;
+      const { error } = id
+        ? await sb.from("emergency_contacts").update(payload).eq("id", Number(id))
+        : await sb.from("emergency_contacts").insert(payload);
+      if (error) return alert("خطأ: " + error.message);
+      document.getElementById("em-reset-btn").click();
+      toast("تم حفظ رقم الطوارئ ✓");
+      loadAllData();
+    });
+
+    // Map Markers CRUD + Interactive Picker
+    function initPickerMap() {
+      if (pickerMap) { pickerMap.invalidateSize(); return; }
+      const c = cfg.MAP_CENTER || [36.8909, 38.3535];
+      pickerMap = L.map("admin-map-picker").setView(c, 14);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "&copy; OpenStreetMap" }).addTo(pickerMap);
+      pickerPin = L.marker(c, { draggable: true }).addTo(pickerMap);
+      pickerMap.on("click", (ev) => {
+        const { lat, lng } = ev.latlng;
+        pickerPin.setLatLng([lat, lng]);
+        document.getElementById("mk-lat").value = lat.toFixed(6);
+        document.getElementById("mk-lng").value = lng.toFixed(6);
+      });
+      pickerPin.on("dragend", () => {
+        const { lat, lng } = pickerPin.getLatLng();
+        document.getElementById("mk-lat").value = lat.toFixed(6);
+        document.getElementById("mk-lng").value = lng.toFixed(6);
+      });
+    }
+    function renderMarkers() {
+      const tb = document.getElementById("mk-list-body");
+      if (!STATE.markers.length) { tb.innerHTML = `<tr><td colspan="5">لا توجد نقاط.</td></tr>`; return; }
+      tb.innerHTML = STATE.markers.map(m => `<tr>
+        <td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${esc(m.color)};margin-inline-end:6px"></span><strong>${esc(m.name)}</strong></td>
+        <td>${esc(m.category)}</td>
+        <td dir="ltr">${Number(m.lat).toFixed(5)}, ${Number(m.lng).toFixed(5)}</td>
+        <td dir="ltr">${esc(m.phone || "—")}</td>
+        <td class="actions-cell">
+          <button class="btn btn-outline btn-sm" onclick="editMk(${m.id})">تعديل</button>
+          <button class="btn btn-danger btn-sm" onclick="delRow('map_markers', ${m.id})">حذف</button>
+        </td>
+      </tr>`).join("");
+    }
+    window.editMk = function(id) {
+      const m = STATE.markers.find(x => x.id === id);
+      if (!m) return;
+      document.getElementById("mk-id").value = m.id;
+      document.getElementById("mk-name").value = m.name;
+      document.getElementById("mk-cat").value = m.category || "دائرة حكومية";
+      document.getElementById("mk-color").value = m.color || "#054239";
+      document.getElementById("mk-lat").value = m.lat;
+      document.getElementById("mk-lng").value = m.lng;
+      document.getElementById("mk-phone").value = m.phone || "";
+      document.getElementById("mk-desc").value = m.description || "";
+      if (pickerMap && pickerPin) { pickerPin.setLatLng([m.lat, m.lng]); pickerMap.setView([m.lat, m.lng], 15); }
+    };
+    document.getElementById("mk-reset-btn").addEventListener("click", () => {
+      document.getElementById("mk-form").reset();
+      document.getElementById("mk-id").value = "";
+      document.getElementById("mk-lat").value = "36.8909";
+      document.getElementById("mk-lng").value = "38.3535";
+    });
+    document.getElementById("mk-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = {
+        name: document.getElementById("mk-name").value.trim(),
+        category: document.getElementById("mk-cat").value,
+        color: document.getElementById("mk-color").value,
+        lat: Number(document.getElementById("mk-lat").value),
+        lng: Number(document.getElementById("mk-lng").value),
+        phone: document.getElementById("mk-phone").value.trim(),
+        description: document.getElementById("mk-desc").value.trim()
+      };
+      const id = document.getElementById("mk-id").value;
+      const { error } = id
+        ? await sb.from("map_markers").update(payload).eq("id", Number(id))
+        : await sb.from("map_markers").insert(payload);
+      if (error) return alert("خطأ: " + error.message);
+      document.getElementById("mk-reset-btn").click();
+      toast("تم حفظ النقطة على الخريطة ✓");
+      loadAllData();
+    });
+
+    // Settings
+    function renderSettings() {
+      const s = STATE.settings;
+      document.getElementById("set-fb").value = s.facebook_url || "";
+      document.getElementById("set-tg").value = s.telegram_url || "";
+      document.getElementById("set-wa").value = s.whatsapp_url || "";
+      document.getElementById("set-phone").value = s.ops_phone || "";
+      document.getElementById("set-dir-name").value = s.director_name || "";
+      document.getElementById("set-dir-role").value = s.director_role || "";
+      document.getElementById("set-dir-photo").value = s.director_photo || "";
+      document.getElementById("set-plan-pdf").value = s.plan_pdf_url || "";
+      document.getElementById("set-plan-img").value = s.plan_img_url || "";
+    }
+    document.getElementById("settings-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        let dirPhoto = document.getElementById("set-dir-photo").value.trim();
+        const f = document.getElementById("set-dir-file").files[0];
+        if (f) dirPhoto = await uploadMedia("brand", f);
+        const pairs = [
+          ["facebook_url", document.getElementById("set-fb").value.trim()],
+          ["telegram_url", document.getElementById("set-tg").value.trim()],
+          ["whatsapp_url", document.getElementById("set-wa").value.trim()],
+          ["ops_phone", document.getElementById("set-phone").value.trim()],
+          ["director_name", document.getElementById("set-dir-name").value.trim()],
+          ["director_role", document.getElementById("set-dir-role").value.trim()],
+          ["director_photo", dirPhoto],
+          ["plan_pdf_url", document.getElementById("set-plan-pdf").value.trim()],
+          ["plan_img_url", document.getElementById("set-plan-img").value.trim()]
+        ].map(([key, value]) => ({ key, value, updated_at: new Date().toISOString() }));
+        const { error } = await sb.from("site_settings").upsert(pairs, { onConflict: "key" });
+        if (error) throw error;
+        toast("تم حفظ إعدادات البوابة ✓");
+        loadAllData();
+      } catch (err) { alert("خطأ: " + err.message); }
+    });
+
+    // Generic delete
+    window.delRow = async function(table, id) {
+      if (!confirm("هل أنت متأكد من الحذف نهائياً؟")) return;
+      const { error } = await sb.from(table).delete().eq("id", id);
+      if (error) return alert("تعذّر الحذف: " + error.message);
+      toast("تم الحذف ✓");
+      loadAllData();
+    };
+
+    checkSession();
+  </script>
+</body>
+</html>
